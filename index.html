@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- connect-src: Die Seite kann nur mit GitHub sprechen. Das gilt auch für das angezeigte Dashboard. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; frame-src 'self' about:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FBFBFB" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sport">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Sport-Dashboard</title>
+<style>
+:root{color-scheme:light dark;--bg:#FBFBFB;--flaeche:#FFFFFF;--flaeche2:#F2F2F2;--linie:#EBEBEB;--text:#111111;--text2:#5C5C5C;--warm:#C2410C;--auf-warm:#FFFFFF;--rot:#C62828}
+@media(prefers-color-scheme:dark){:root{--bg:#000000;--flaeche:#121212;--flaeche2:#1C1C1C;--linie:rgba(255,255,255,.10);--text:#F5F5F5;--text2:#AEAEAE;--warm:#D97757;--auf-warm:#000000;--rot:#E05555}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+#leiste{display:flex;gap:8px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;border-bottom:1px solid var(--linie);font-size:13px;color:var(--text2)}
+#info{flex:1;min-width:0}
+iframe{flex:1;width:100%;border:0;background:var(--bg)}
+button,input{font:inherit;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+.kb{appearance:none;border:0;border-radius:999px;background:var(--flaeche2);color:var(--text);padding:8px 14px;cursor:pointer}
+.kb.voll{background:var(--warm);color:var(--auf-warm);font-weight:600}.kb:disabled{opacity:.45}
+.link{appearance:none;border:0;background:none;color:var(--text2);text-decoration:underline;text-underline-offset:3px;padding:8px 0;cursor:pointer}
+#anmelden{width:100%;max-width:520px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 14px 40px}
+.tk{background:var(--flaeche);border:1px solid var(--linie);border-radius:18px;padding:18px 16px}
+h1{font-size:24px;margin:0 0 6px;line-height:1.2}p{margin:8px 0}.lz{color:var(--text2);font-size:14px}
+input{width:100%;font-size:16px;background:var(--flaeche2);color:var(--text);border:1px solid var(--linie);border-radius:10px;padding:10px 12px;margin:8px 0 12px}
+ol{padding-left:20px;margin:8px 0}li{margin:6px 0}a{color:inherit}.schlecht{color:var(--rot)}
+</style>
+</head>
+<body>
+<div id="leiste" hidden><span id="info" role="status"></span><button type="button" class="kb" id="neu">Aktualisieren</button><button type="button" class="link" id="trennen">Abmelden</button></div>
+<main id="anmelden" hidden><div class="tk"><h1>Sport-Dashboard</h1><p id="ios" class="lz" hidden>Am besten zuerst in Safari <b>Teilen → Zum Home-Bildschirm</b> wählen und die App „Sport“ von dort öffnen. Safari vergisst den Schlüssel sonst nach einiger Zeit.</p>
+<input type="password" id="schluessel" autocomplete="off" placeholder="Schlüssel von GitHub" aria-label="Schlüssel von GitHub">
+<button type="button" class="kb voll" id="verbinden">Anmelden</button><p id="fehler" class="schlecht" role="alert"></p>
+<details class="lz"><summary>Wie bekomme ich den Schlüssel?</summary><ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=sport-dashboard&amp;contents=read" target="_blank" rel="noopener noreferrer">Diese GitHub-Seite öffnen</a></li><li>Repository access: „Only select repositories“, nur <b>sport-daten</b></li><li>Permissions: „Contents“ auf <b>Read-only</b></li><li>„Generate token“, kopieren, hier einfügen</li></ol></details>
+<p class="lz">Der Schlüssel bleibt auf diesem Gerät. Melde dich nur auf eigenen Geräten an.</p></div></main>
+<script>
+"use strict";
+// Hülle für das Sport-Dashboard: holt es mit Schlüssel aus dem eigenen privaten Projekt
+// „sport-daten" und zeigt es an. Der letzte Stand bleibt auf dem Gerät, auch ohne Internet.
+const API="https://api.github.com",ZUGANG="sport-dashboard-schluessel",LAGER="sport-daten",q=s=>document.querySelector(s);
+const projekt=`${API}/repos/${location.hostname.split(".")[0]}/sport-daten`;
+let zugang="",gezeigt="",wartend=null,laeuft=false;
+async function gh(pfad,roh){const ab=new AbortController(),uhr=setTimeout(()=>ab.abort(),45000);
+  try{const r=await fetch(projekt+pfad,{cache:"no-store",signal:ab.signal,referrerPolicy:"no-referrer",headers:{Authorization:"Bearer "+zugang,Accept:`application/vnd.github.${roh?"raw+":""}json`}});
+    if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;throw e;}return roh?await r.text():await r.json();}
+  finally{clearTimeout(uhr);}}
+const fehlerText=e=>e.text||(e.status===401?"Schlüssel ungültig oder abgelaufen. Bitte abmelden und mit neuem Schlüssel anmelden.":e.status===403||e.status===404?"Der Schlüssel darf nicht auf sport-daten zugreifen.":e.status?"GitHub meldet einen Fehler.":"Kein Netz.");
+// Neuen Stand holen; null = es gibt nichts Neues.
+async function holen(sha){const d=(await gh("/contents")).find(x=>x.name==="dashboard.html");
+  if(!d)throw Object.assign(new Error(),{text:"Der Mac hat noch kein Dashboard hochgeladen. Bitte in ein paar Minuten noch einmal."});
+  return d.sha===sha?null:{sha:d.sha,html:await gh("/git/blobs/"+d.sha,true)};}
+async function merken(x){try{const c=await caches.open(LAGER);await c.put("dashboard",new Response(x.html,{headers:{"Content-Type":"text/html; charset=utf-8","X-Stand":x.sha}}));}catch(e){}}
+async function gemerkt(){try{const r=await(await caches.open(LAGER)).match("dashboard");return r?{sha:r.headers.get("X-Stand"),html:await r.text()}:null;}catch(e){return null;}}
+function zeigen(x){gezeigt=x.sha;wartend=null;q("#neu").textContent="Aktualisieren";q("#neu").classList.remove("voll");
+  const alt=q("iframe"),f=document.createElement("iframe");f.title="Dashboard";
+  // Ohne allow-same-origin kommt das Dashboard nicht an den Schlüssel heran.
+  f.setAttribute("sandbox","allow-scripts");f.srcdoc=x.html;if(alt)alt.remove();document.body.append(f);}
+function info(t,schlecht){q("#info").textContent=t;q("#info").classList.toggle("schlecht",!!schlecht);}
+const uhrzeit=()=>new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+function ansicht(an){q("#leiste").hidden=!an;q("#anmelden").hidden=an;q("#ios").hidden=!/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone===true;}
+// von Hand oder beim Start gleich zeigen, sonst nur anbieten, damit beim Lesen nichts wegspringt
+async function aktualisieren(gleich){if(laeuft||!zugang)return;laeuft=true;q("#neu").disabled=true;
+  if(gleich)info("lädt …");
+  try{const x=await holen(wartend?wartend.sha:gezeigt);if(x){await merken(x);wartend=x;}
+    if(wartend&&(gleich||!gezeigt))zeigen(wartend);
+    if(wartend){info("Neuer Stand ist da");q("#neu").textContent="Anzeigen";q("#neu").classList.add("voll");}else info("Geprüft um "+uhrzeit());}
+  catch(e){info(fehlerText(e)+(gezeigt&&!e.status&&!e.text?" Du siehst den letzten Stand.":""),!!e.status);}
+  finally{laeuft=false;q("#neu").disabled=false;}}
+async function start(){const alt=await gemerkt();ansicht(true);if(alt)zeigen(alt);await aktualisieren(true);}
+q("#neu").addEventListener("click",()=>{if(wartend){zeigen(wartend);info("Geprüft um "+uhrzeit());}else aktualisieren(true);});
+q("#verbinden").addEventListener("click",async()=>{const t=q("#schluessel").value.trim(),z=q("#fehler"),b=q("#verbinden");if(!t){z.textContent="Bitte zuerst den Schlüssel einfügen.";return;}
+  z.textContent="";b.disabled=true;zugang=t;
+  try{if(!(await gh("")).private)throw Object.assign(new Error(),{text:"sport-daten ist öffentlich! Bitte sofort auf privat stellen."});
+    const x=await holen("");await merken(x);localStorage.setItem(ZUGANG,t);q("#schluessel").value="";ansicht(true);zeigen(x);info("Geprüft um "+uhrzeit());}
+  catch(e){zugang="";z.textContent=e.status===401?"Schlüssel ungültig oder abgelaufen.":fehlerText(e);}
+  finally{b.disabled=false;}});
+q("#trennen").addEventListener("click",async()=>{if(!confirm("Abmelden? Schlüssel und gespeicherter Stand werden von diesem Gerät entfernt."))return;
+  zugang="";gezeigt="";wartend=null;localStorage.removeItem(ZUGANG);await caches.delete(LAGER);const f=q("iframe");if(f)f.remove();ansicht(false);});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")aktualisieren(false);});
+try{zugang=localStorage.getItem(ZUGANG)||"";}catch(e){}
+if(zugang)start();else ansicht(false);
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
